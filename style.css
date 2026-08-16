@@ -1,0 +1,240 @@
+/* Reset & Base Styles */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #0a0a12;
+  color: #ffffff;
+  font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* App Container - Full Viewport Centered */
+.app-container {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 1.5rem;
+}
+
+/* Header & Title */
+.header {
+  text-align: center;
+  z-index: 10;
+}
+
+.title {
+  font-size: clamp(1.8rem, 4vw, 2.5rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.accent {
+  color: #6c3ce9;
+  text-shadow: 0 0 25px rgba(108, 60, 233, 0.6);
+}
+
+/* Stage Wrapper & Centerpiece Container */
+.stage-wrapper {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+}
+
+.stage {
+  position: relative;
+  width: 640px;
+  max-width: 92vw;
+  aspect-ratio: 4 / 3;
+  border-radius: 16px;
+  overflow: hidden;
+  background-color: #12121e;
+  border: 1px solid rgba(108, 60, 233, 0.4);
+  box-shadow: 0 0 60px rgba(108, 60, 233, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Mirrored Video & Canvas Overlays */
+#webcam, #canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1); /* Video & Canvas Mirroring */
+}
+
+#canvas {
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Gesture Recognition Pill Badge */
+.gesture-badge {
+  position: absolute;
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  background: rgba(14, 13, 26, 0.85);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(108, 60, 233, 0.6);
+  box-shadow: 0 4px 20px rgba(108, 60, 233, 0.25);
+  padding: 0.45rem 1rem;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #f1f0ff;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.gesture-badge.hidden {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-10px);
+}
+
+.badge-icon {
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+/* Big Cinematic Countdown Overlay */
+.countdown {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 10;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.countdown.hidden {
+  display: none;
+}
+
+.countdown-text {
+  font-size: clamp(100px, 18vw, 150px);
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 
+    0 0 20px #6c3ce9,
+    0 0 50px rgba(108, 60, 233, 0.9),
+    0 0 80px rgba(108, 60, 233, 0.7);
+  line-height: 1;
+  display: inline-block;
+}
+
+/* Spring / Bouncy Keyframe Animation for Numbers */
+.bounce-in {
+  animation: countdownBounce 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+@keyframes countdownBounce {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.0);
+  }
+  100% {
+    opacity: 0.9;
+    transform: scale(1.05);
+  }
+}
+
+/* Camera Loading / Error Overlay */
+.loading-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(10, 10, 18, 0.95);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  transition: opacity 0.5s ease;
+}
+
+.loading-overlay.fade-out {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.spinner {
+  width: 44px;
+  height: 44px;
+  border: 3px solid rgba(108, 60, 233, 0.2);
+  border-top-color: #6c3ce9;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+#loading-text {
+  font-size: 0.95rem;
+  color: #cfcfe6;
+  text-align: center;
+  max-width: 80%;
+  line-height: 1.4;
+}
+
+/* Footer & Status Line */
+.footer {
+  text-align: center;
+  z-index: 10;
+}
+
+.status-text {
+  font-size: 14px;
+  font-weight: 500;
+  color: #9d9cb5;
+  letter-spacing: 0.01em;
+  transition: color 0.3s ease;
+}
+
+.status-text.highlight {
+  color: #b79cff;
+}
+
+.status-text.error {
+  color: #ff6b81;
+}

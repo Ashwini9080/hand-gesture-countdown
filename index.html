@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hand Gesture Countdown</title>
+  
+  <!-- Google Fonts: Outfit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="style.css" />
+  
+  <!-- MediaPipe Hands & Camera Utils Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <main class="app-container">
+    <!-- Header -->
+    <header class="header">
+      <h1 class="title">Hand Gesture <span class="accent">Countdown</span></h1>
+    </header>
+
+    <!-- Center Stage Container -->
+    <div class="stage-wrapper">
+      <div class="stage" id="stage">
+        <!-- Live Camera Feed (Mirrored) -->
+        <video id="webcam" playsinline autoplay muted></video>
+        
+        <!-- Skeleton Drawing Overlay (Mirrored) -->
+        <canvas id="canvas"></canvas>
+
+        <!-- Real-time Gesture Recognition Badge -->
+        <div id="gesture-badge" class="gesture-badge hidden">
+          <span id="gesture-badge-icon" class="badge-icon">✋</span>
+          <span id="gesture-badge-text" class="badge-text">Open Palm — Ready</span>
+        </div>
+
+        <!-- Big Cinematic Countdown Text -->
+        <div id="countdown" class="countdown hidden">
+          <span id="countdown-text" class="countdown-text">3</span>
+        </div>
+
+        <!-- Camera Loading / Prompt Overlay -->
+        <div id="loading-overlay" class="loading-overlay">
+          <div class="spinner"></div>
+          <p id="loading-text">Starting Camera Feed...</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Status Text Line -->
+    <footer class="footer">
+      <div id="status" class="status-text">Show your hand to the camera</div>
+    </footer>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
