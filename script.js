@@ -1,6 +1,6 @@
 /**
  * Hand Gesture Countdown & Air-Writing Multi-Gesture Recognition App
- * Built with MediaPipe Hands, CameraUtils, and Client-Side Canvas Engine
+ * Ultra-Smooth 60FPS Engine with Pixel-Perfect Mirror Alignment
  */
 
 // ==========================================
@@ -60,18 +60,17 @@ let countdownTimerId = null;
 let currentCandidateGesture = null;
 let candidateFrameCount = 0;
 let activeStableGesture = null;
-const STABILITY_THRESHOLD = 8; // 8 consecutive frames
+const STABILITY_THRESHOLD = 7; // Frames required for stable lock
 
 // Air-Writing State
 let isPenDown = false;
 let currentStrokePoints = [];
 let allStrokes = [];
-let lastPointTime = 0;
 let strokePauseTimer = null;
 let openPalmHoldStartTime = null;
 let smoothedTipX = null;
 let smoothedTipY = null;
-const SMOOTHING_FACTOR = 0.45; // Exponential moving average
+const SMOOTH_ALPHA = 0.65; // Highly responsive & smooth EMA
 
 // Gesture Dictionary Definitions
 const GESTURE_DICTIONARY = {
@@ -145,7 +144,7 @@ function classifyGesture(landmarks) {
   // Thumb extension
   const thumbTipToPinky = euclideanDistance(landmarks[4], landmarks[17]);
   const thumbIpToPinky = euclideanDistance(landmarks[3], landmarks[17]);
-  const thumbExtended = thumbTipToPinky > thumbIpToPinky * 1.15;
+  const thumbExtended = thumbTipToPinky > thumbIpToPinky * 1.12;
 
   const fourFingersCurledCount = (!indexExtended ? 1 : 0) +
                                   (!middleExtended ? 1 : 0) +
@@ -332,29 +331,32 @@ function handleAirWritingFrame(landmarks, detectedGesture) {
   const cWidth = drawCanvas.width || 640;
   const cHeight = drawCanvas.height || 480;
   
-  // Note: Canvas and Video have transform: scaleX(-1) for mirroring.
-  const rawX = (1 - indexTip.x) * cWidth;
+  // Direct raw coordinates for canvas drawing (Canvas has CSS transform: scaleX(-1))
+  const rawX = indexTip.x * cWidth;
   const rawY = indexTip.y * cHeight;
 
-  // Exponential moving average for silky smooth trail
+  // Ultra-smooth Exponential Moving Average filter
   if (smoothedTipX === null) {
     smoothedTipX = rawX;
     smoothedTipY = rawY;
   } else {
-    smoothedTipX = smoothedTipX * (1 - SMOOTHING_FACTOR) + rawX * SMOOTHING_FACTOR;
-    smoothedTipY = smoothedTipY * (1 - SMOOTHING_FACTOR) + rawY * SMOOTHING_FACTOR;
+    smoothedTipX = smoothedTipX * (1 - SMOOTH_ALPHA) + rawX * SMOOTH_ALPHA;
+    smoothedTipY = smoothedTipY * (1 - SMOOTH_ALPHA) + rawY * SMOOTH_ALPHA;
   }
 
-  // Update on-screen pen pointer cursor
-  penPointer.style.left = `${(smoothedTipX / cWidth) * 100}%`;
-  penPointer.style.top = `${(smoothedTipY / cHeight) * 100}%`;
+  // Position on-screen pen pointer cursor:
+  // penPointer is an unmirrored HTML div, so flip X to match mirrored video
+  const screenPercentX = (1 - (smoothedTipX / cWidth)) * 100;
+  const screenPercentY = (smoothedTipY / cHeight) * 100;
+  penPointer.style.left = `${screenPercentX}%`;
+  penPointer.style.top = `${screenPercentY}%`;
   penPointer.classList.remove('hidden');
 
   // Check Open Palm hold for clearing canvas (Layer 1)
   if (detectedGesture === 'open_palm') {
     if (!openPalmHoldStartTime) {
       openPalmHoldStartTime = Date.now();
-    } else if (Date.now() - openPalmHoldStartTime > 1200) {
+    } else if (Date.now() - openPalmHoldStartTime > 1100) {
       clearAirDrawing();
       openPalmHoldStartTime = null;
       statusElement.textContent = '✨ Air canvas cleared by Open Palm gesture';
@@ -372,7 +374,6 @@ function handleAirWritingFrame(landmarks, detectedGesture) {
     }
 
     currentStrokePoints.push({ x: smoothedTipX, y: smoothedTipY, t: Date.now() });
-    lastPointTime = Date.now();
 
     redrawAirCanvas();
 
@@ -381,7 +382,7 @@ function handleAirWritingFrame(landmarks, detectedGesture) {
       if (isPenDown && currentStrokePoints.length > 5) {
         endAirStroke();
       }
-    }, 500);
+    }, 450);
 
   } else if (isPenDown) {
     endAirStroke();
@@ -404,6 +405,9 @@ function endAirStroke() {
   redrawAirCanvas();
 }
 
+/**
+ * Super-fast 60FPS multi-pass glowing stroke rendering with Bezier spline curves
+ */
 function redrawAirCanvas() {
   drawCtx.clearRect(0, 0, drawCanvas.width || 640, drawCanvas.height || 480);
 
@@ -412,40 +416,50 @@ function redrawAirCanvas() {
     strokesToDraw.push(currentStrokePoints);
   }
 
+  if (strokesToDraw.length === 0) return;
+
+  // Render all strokes with buttery smooth curves
   for (const stroke of strokesToDraw) {
     if (stroke.length < 2) continue;
 
-    // Outer Glow Stroke (Electric Purple)
-    drawCtx.save();
-    drawCtx.beginPath();
-    drawCtx.moveTo(stroke[0].x, stroke[0].y);
-    for (let i = 1; i < stroke.length; i++) {
-      drawCtx.lineTo(stroke[i].x, stroke[i].y);
+    // Helper path generator with Quadratic Bezier smoothing
+    function createSmoothPath() {
+      drawCtx.beginPath();
+      drawCtx.moveTo(stroke[0].x, stroke[0].y);
+      for (let i = 1; i < stroke.length - 1; i++) {
+        const midX = (stroke[i].x + stroke[i + 1].x) / 2;
+        const midY = (stroke[i].y + stroke[i + 1].y) / 2;
+        drawCtx.quadraticCurveTo(stroke[i].x, stroke[i].y, midX, midY);
+      }
+      drawCtx.lineTo(stroke[stroke.length - 1].x, stroke[stroke.length - 1].y);
     }
-    drawCtx.strokeStyle = 'rgba(108, 60, 233, 0.7)';
-    drawCtx.lineWidth = 10;
-    drawCtx.lineCap = 'round';
-    drawCtx.lineJoin = 'round';
-    drawCtx.shadowColor = '#8e62ff';
-    drawCtx.shadowBlur = 18;
-    drawCtx.stroke();
-    drawCtx.restore();
 
-    // Core Bright Stroke (Electric Cyan)
-    drawCtx.save();
-    drawCtx.beginPath();
-    drawCtx.moveTo(stroke[0].x, stroke[0].y);
-    for (let i = 1; i < stroke.length; i++) {
-      drawCtx.lineTo(stroke[i].x, stroke[i].y);
-    }
-    drawCtx.strokeStyle = '#00f5d4';
-    drawCtx.lineWidth = 4;
     drawCtx.lineCap = 'round';
     drawCtx.lineJoin = 'round';
-    drawCtx.shadowColor = '#00f5d4';
-    drawCtx.shadowBlur = 8;
+
+    // Pass 1: Wide Deep Purple Ambient Glow
+    createSmoothPath();
+    drawCtx.strokeStyle = 'rgba(108, 60, 233, 0.25)';
+    drawCtx.lineWidth = 16;
     drawCtx.stroke();
-    drawCtx.restore();
+
+    // Pass 2: Electric Violet Mid Halo
+    createSmoothPath();
+    drawCtx.strokeStyle = 'rgba(142, 98, 255, 0.65)';
+    drawCtx.lineWidth = 8;
+    drawCtx.stroke();
+
+    // Pass 3: Vivid Electric Cyan Core Stroke
+    createSmoothPath();
+    drawCtx.strokeStyle = '#00f5d4';
+    drawCtx.lineWidth = 3.5;
+    drawCtx.stroke();
+
+    // Pass 4: Bright White Center Filament
+    createSmoothPath();
+    drawCtx.strokeStyle = '#ffffff';
+    drawCtx.lineWidth = 1.2;
+    drawCtx.stroke();
   }
 }
 
@@ -460,12 +474,15 @@ function clearAirDrawing() {
 function recognizeAirCharacter(pts) {
   if (!pts || pts.length < 6) return;
 
+  const cWidth = drawCanvas.width || 640;
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   let totalLength = 0;
 
   for (let i = 0; i < pts.length; i++) {
-    minX = Math.min(minX, pts[i].x);
-    maxX = Math.max(maxX, pts[i].x);
+    // Screen X coordinate (mirrored perspective)
+    const screenX = (1 - (pts[i].x / cWidth)) * cWidth;
+    minX = Math.min(minX, screenX);
+    maxX = Math.max(maxX, screenX);
     minY = Math.min(minY, pts[i].y);
     maxY = Math.max(maxY, pts[i].y);
     if (i > 0) {
@@ -477,25 +494,25 @@ function recognizeAirCharacter(pts) {
 
   const width = Math.max(maxX - minX, 1);
   const height = Math.max(maxY - minY, 1);
-  const startPt = pts[0];
-  const endPt = pts[pts.length - 1];
-  const startEndDist = Math.sqrt(Math.pow(endPt.x - startPt.x, 2) + Math.pow(endPt.y - startPt.y, 2));
+  const screenStartPt = { x: (1 - (pts[0].x / cWidth)) * cWidth, y: pts[0].y };
+  const screenEndPt = { x: (1 - (pts[pts.length - 1].x / cWidth)) * cWidth, y: pts[pts.length - 1].y };
+  const startEndDist = Math.sqrt(Math.pow(screenEndPt.x - screenStartPt.x, 2) + Math.pow(screenEndPt.y - screenStartPt.y, 2));
 
-  // Horizontal swipe right -> Space
-  if (width > 90 && height < 40 && endPt.x > startPt.x) {
+  // Horizontal swipe right on screen -> Space
+  if (width > 80 && height < 45 && screenEndPt.x > screenStartPt.x) {
     appendAirText(' ');
     showCandidateBadge('Space ␣', 95);
     return;
   }
 
-  // Horizontal swipe left -> Backspace
-  if (width > 90 && height < 40 && endPt.x < startPt.x) {
+  // Horizontal swipe left on screen -> Backspace
+  if (width > 80 && height < 45 && screenEndPt.x < screenStartPt.x) {
     deleteAirTextChar();
     showCandidateBadge('Backspace ⌫', 95);
     return;
   }
 
-  const isClosedLoop = startEndDist < Math.max(width, height) * 0.35 && totalLength > 120;
+  const isClosedLoop = startEndDist < Math.max(width, height) * 0.35 && totalLength > 110;
 
   let recognized = 'A';
   let confidence = 85;
@@ -503,24 +520,24 @@ function recognizeAirCharacter(pts) {
   if (isClosedLoop) {
     recognized = 'O';
     confidence = 90;
-  } else if (height > width * 2.2) {
+  } else if (height > width * 2.1) {
     recognized = 'I';
     confidence = 92;
-  } else if (width > height * 2.0) {
+  } else if (width > height * 1.9) {
     recognized = 'T';
     confidence = 82;
-  } else if (endPt.y > startPt.y && Math.abs(endPt.x - startPt.x) > width * 0.6) {
+  } else if (screenEndPt.y > screenStartPt.y && Math.abs(screenEndPt.x - screenStartPt.x) > width * 0.55) {
     recognized = 'V';
     confidence = 84;
-  } else if (width > 40 && height > 40) {
+  } else if (width > 35 && height > 35) {
     const midPt = pts[Math.floor(pts.length / 2)];
     if (midPt.y < minY + height * 0.4) {
       recognized = 'A';
       confidence = 88;
-    } else if (startPt.x < midPt.x && endPt.x < midPt.x) {
+    } else if (screenStartPt.x > screenEndPt.x && midPt.y < maxY - height * 0.2) {
       recognized = 'C';
       confidence = 86;
-    } else if (startPt.y < midPt.y && endPt.y < midPt.y) {
+    } else if (screenStartPt.y < midPt.y && screenEndPt.y < midPt.y) {
       recognized = 'U';
       confidence = 85;
     } else {
@@ -676,8 +693,8 @@ function initMediaPipe() {
     handsInstance.setOptions({
       maxNumHands: 1,
       modelComplexity: isMob ? 0 : 1,
-      minDetectionConfidence: 0.7,
-      minTrackingConfidence: 0.7,
+      minDetectionConfidence: 0.65,
+      minTrackingConfidence: 0.65,
     });
 
     handsInstance.onResults(onResults);
