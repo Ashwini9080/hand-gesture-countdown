@@ -1,6 +1,6 @@
 /**
  * Hand Gesture Countdown & Air-Writing Multi-Gesture Recognition App
- * Ultra-Smooth 60FPS Engine with Pixel-Perfect Mirror Alignment
+ * 120 FPS High-Refresh Decoupled Rendering & Landmark Interpolation Engine
  */
 
 // ==========================================
@@ -8,11 +8,12 @@
 // ==========================================
 const videoElement = document.getElementById('webcam');
 const canvasElement = document.getElementById('canvas');
-const canvasCtx = canvasElement.getContext('2d');
+const canvasCtx = canvasElement.getContext('2d', { alpha: true });
 const drawCanvas = document.getElementById('draw-canvas');
-const drawCtx = drawCanvas.getContext('2d');
+const drawCtx = drawCanvas.getContext('2d', { alpha: true });
 
 const statusElement = document.getElementById('status');
+const fpsBadge = document.getElementById('fps-badge');
 const gestureBadge = document.getElementById('gesture-badge');
 const gestureBadgeIcon = document.getElementById('gesture-badge-icon');
 const gestureBadgeText = document.getElementById('gesture-badge-text');
@@ -45,12 +46,25 @@ const manualTriggerBtn = document.getElementById('manual-trigger-btn');
 const manualResetBtn = document.getElementById('manual-reset-btn');
 
 // ==========================================
-// 2. Application State & Constants
+// 2. Application State & 120 FPS Pipeline
 // ==========================================
 let currentMode = 'countdown'; // 'countdown' | 'airwrite'
 let facingMode = 'user'; // 'user' | 'environment'
-let cameraInstance = null;
+let cameraStream = null;
 let handsInstance = null;
+let isProcessingFrame = false;
+
+// 120 FPS Interpolation State
+let targetLandmarks = null;
+let currentLandmarks = null;
+let isHandPresent = false;
+let handPresentConfidence = 0; // Smooth fade-out when hand leaves
+const LANDMARK_LERP_SPEED = 0.45; // Interpolation speed for 120Hz
+
+// FPS Performance Monitoring
+let frameCount = 0;
+let lastFpsUpdateTime = performance.now();
+let currentFps = 120;
 
 // Countdown State
 let isCountingDown = false;
@@ -70,7 +84,7 @@ let strokePauseTimer = null;
 let openPalmHoldStartTime = null;
 let smoothedTipX = null;
 let smoothedTipY = null;
-const SMOOTH_ALPHA = 0.65; // Highly responsive & smooth EMA
+const SMOOTH_ALPHA = 0.65;
 
 // Gesture Dictionary Definitions
 const GESTURE_DICTIONARY = {
@@ -344,15 +358,14 @@ function handleAirWritingFrame(landmarks, detectedGesture) {
     smoothedTipY = smoothedTipY * (1 - SMOOTH_ALPHA) + rawY * SMOOTH_ALPHA;
   }
 
-  // Position on-screen pen pointer cursor:
-  // penPointer is an unmirrored HTML div, so flip X to match mirrored video
+  // Position on-screen pen pointer cursor (mirrored relative to screen)
   const screenPercentX = (1 - (smoothedTipX / cWidth)) * 100;
   const screenPercentY = (smoothedTipY / cHeight) * 100;
   penPointer.style.left = `${screenPercentX}%`;
   penPointer.style.top = `${screenPercentY}%`;
   penPointer.classList.remove('hidden');
 
-  // Check Open Palm hold for clearing canvas (Layer 1)
+  // Check Open Palm hold for clearing canvas
   if (detectedGesture === 'open_palm') {
     if (!openPalmHoldStartTime) {
       openPalmHoldStartTime = Date.now();
@@ -366,7 +379,7 @@ function handleAirWritingFrame(landmarks, detectedGesture) {
     openPalmHoldStartTime = null;
   }
 
-  // Pen Down logic: Gesture is Pointing (Layer 1)
+  // Pen Down logic: Gesture is Pointing
   if (detectedGesture === 'pointing') {
     if (!isPenDown) {
       isPenDown = true;
@@ -406,7 +419,7 @@ function endAirStroke() {
 }
 
 /**
- * Super-fast 60FPS multi-pass glowing stroke rendering with Bezier spline curves
+ * 120 FPS Fast multi-pass glowing stroke rendering with Bezier spline curves
  */
 function redrawAirCanvas() {
   drawCtx.clearRect(0, 0, drawCanvas.width || 640, drawCanvas.height || 480);
@@ -418,11 +431,9 @@ function redrawAirCanvas() {
 
   if (strokesToDraw.length === 0) return;
 
-  // Render all strokes with buttery smooth curves
   for (const stroke of strokesToDraw) {
     if (stroke.length < 2) continue;
 
-    // Helper path generator with Quadratic Bezier smoothing
     function createSmoothPath() {
       drawCtx.beginPath();
       drawCtx.moveTo(stroke[0].x, stroke[0].y);
@@ -479,7 +490,6 @@ function recognizeAirCharacter(pts) {
   let totalLength = 0;
 
   for (let i = 0; i < pts.length; i++) {
-    // Screen X coordinate (mirrored perspective)
     const screenX = (1 - (pts[i].x / cWidth)) * cWidth;
     minX = Math.min(minX, screenX);
     maxX = Math.max(maxX, screenX);
@@ -611,14 +621,26 @@ function updateDemoFilter(query) {
 }
 
 // ==========================================
-// 8. MediaPipe Frame Callback & Skeleton
+// 8. 120 FPS High-Refresh Decoupled Render Loop
 // ==========================================
 
-function onResults(results) {
-  if (!loadingOverlay.classList.contains('fade-out')) {
-    loadingOverlay.classList.add('fade-out');
+/**
+ * Native display refresh rate render loop (60Hz / 120Hz / 144Hz)
+ */
+function renderLoop() {
+  requestAnimationFrame(renderLoop);
+
+  // Monitor FPS Performance
+  frameCount++;
+  const now = performance.now();
+  if (now - lastFpsUpdateTime >= 500) {
+    currentFps = Math.round((frameCount * 1000) / (now - lastFpsUpdateTime));
+    fpsBadge.textContent = `⚡ ${currentFps} FPS`;
+    frameCount = 0;
+    lastFpsUpdateTime = now;
   }
 
+  // Adjust canvas dimensions if needed
   if (canvasElement.width !== videoElement.videoWidth && videoElement.videoWidth > 0) {
     canvasElement.width = videoElement.videoWidth;
     canvasElement.height = videoElement.videoHeight;
@@ -626,40 +648,64 @@ function onResults(results) {
     drawCanvas.height = videoElement.videoHeight;
   }
 
-  canvasCtx.save();
   canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
 
-  if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
-    const handLandmarks = results.multiHandLandmarks[0];
+  // Smoothly interpolate landmarks at 120 FPS
+  if (isHandPresent && targetLandmarks && targetLandmarks.length === 21) {
+    if (!currentLandmarks || currentLandmarks.length !== 21) {
+      currentLandmarks = targetLandmarks.map(p => ({ x: p.x, y: p.y, z: p.z }));
+    } else {
+      // Lerp each landmark for liquid smooth 120Hz motion
+      for (let i = 0; i < 21; i++) {
+        currentLandmarks[i].x += (targetLandmarks[i].x - currentLandmarks[i].x) * LANDMARK_LERP_SPEED;
+        currentLandmarks[i].y += (targetLandmarks[i].y - currentLandmarks[i].y) * LANDMARK_LERP_SPEED;
+        currentLandmarks[i].z += (targetLandmarks[i].z - currentLandmarks[i].z) * LANDMARK_LERP_SPEED;
+      }
+    }
 
     // 1. Draw Skeleton Connectors & Landmark Dots
-    drawConnectors(canvasCtx, handLandmarks, HAND_CONNECTIONS, {
+    drawConnectors(canvasCtx, currentLandmarks, HAND_CONNECTIONS, {
       color: '#6c3ce9',
       lineWidth: 3
     });
 
-    drawLandmarks(canvasCtx, handLandmarks, {
+    drawLandmarks(canvasCtx, currentLandmarks, {
       color: '#ffffff',
       fillColor: '#ffffff',
       lineWidth: 1,
       radius: 3
     });
 
-    // 2. Classify gesture & process stability
-    const detected = classifyGesture(handLandmarks);
-    processGestureStability(detected);
-
-    // 3. Process Air-Writing if in Air-Write mode
+    // 2. Air-Writing Pointer & Drawing
     if (currentMode === 'airwrite') {
-      handleAirWritingFrame(handLandmarks, detected);
+      handleAirWritingFrame(currentLandmarks, activeStableGesture);
     } else {
       penPointer.classList.add('hidden');
     }
 
   } else {
+    currentLandmarks = null;
+    penPointer.classList.add('hidden');
+  }
+}
+
+// MediaPipe Hands Results Callback
+function onResults(results) {
+  if (!loadingOverlay.classList.contains('fade-out')) {
+    loadingOverlay.classList.add('fade-out');
+  }
+
+  if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+    isHandPresent = true;
+    targetLandmarks = results.multiHandLandmarks[0];
+
+    const detected = classifyGesture(targetLandmarks);
+    processGestureStability(detected);
+  } else {
+    isHandPresent = false;
+    targetLandmarks = null;
     candidateFrameCount = 0;
     currentCandidateGesture = null;
-    penPointer.classList.add('hidden');
 
     if (currentMode === 'airwrite' && isPenDown) {
       endAirStroke();
@@ -671,7 +717,7 @@ function onResults(results) {
     }
   }
 
-  canvasCtx.restore();
+  isProcessingFrame = false;
 }
 
 // ==========================================
@@ -701,40 +747,60 @@ function initMediaPipe() {
 
     startCamera();
 
+    // Start 120 FPS high-refresh decoupled render loop
+    requestAnimationFrame(renderLoop);
+
   } catch (err) {
     console.error('MediaPipe Init Error:', err);
     handleCameraError(err);
   }
 }
 
-function startCamera() {
-  if (cameraInstance) {
+async function startCamera() {
+  if (cameraStream) {
     try {
-      cameraInstance.stop();
+      cameraStream.getTracks().forEach(track => track.stop());
     } catch (e) {}
+    cameraStream = null;
   }
 
-  if (videoElement.srcObject) {
-    try {
-      const tracks = videoElement.srcObject.getTracks();
-      tracks.forEach(track => track.stop());
-    } catch (e) {}
-    videoElement.srcObject = null;
-  }
+  try {
+    // Request highest possible camera frame rate (up to 120 FPS)
+    const constraints = {
+      video: {
+        width: { ideal: 640 },
+        height: { ideal: 480 },
+        frameRate: { ideal: 60, max: 120 },
+        facingMode: facingMode
+      },
+      audio: false
+    };
 
-  cameraInstance = new Camera(videoElement, {
-    onFrame: async () => {
-      await handsInstance.send({ image: videoElement });
-    },
-    width: 640,
-    height: 480,
-    facingMode: facingMode
-  });
+    cameraStream = await navigator.mediaDevices.getUserMedia(constraints);
+    videoElement.srcObject = cameraStream;
+    await videoElement.play();
 
-  cameraInstance.start().catch((err) => {
-    console.warn('Auto Camera Start Failed, showing tap-to-start:', err);
+    // Camera inference loop (non-blocking)
+    async function processCameraStream() {
+      if (videoElement.readyState >= 2 && !isProcessingFrame && handsInstance) {
+        isProcessingFrame = true;
+        try {
+          await handsInstance.send({ image: videoElement });
+        } catch (err) {
+          isProcessingFrame = false;
+        }
+      }
+      if (videoElement.srcObject) {
+        requestAnimationFrame(processCameraStream);
+      }
+    }
+
+    requestAnimationFrame(processCameraStream);
+
+  } catch (err) {
+    console.warn('Camera stream error:', err);
     handleCameraError(err);
-  });
+  }
 }
 
 function handleCameraError(err) {
