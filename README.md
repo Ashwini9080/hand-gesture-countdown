@@ -1,35 +1,41 @@
-# 🖐️ Hand Gesture Countdown & Multi-Gesture Showcase App
+# 🖐️ Hand Gesture Countdown & Air-Writing AI Showcase
 
-A real-time, client-side web application built with **HTML5**, **Vanilla CSS**, **JavaScript**, and **MediaPipe Hands**. It tracks hand landmarks via your webcam, recognizes multiple hand gestures, and triggers a glowing cinematic **"3-2-1-GO!"** countdown when you hold a fist gesture.
+A modern, high-production web application built with **HTML5**, **Vanilla CSS**, **JavaScript**, and **MediaPipe Hands**. Tracks 21 hand landmarks in real-time, recognizes multi-gesture states, triggers cinematic **"3-2-1-GO!"** countdowns, and features an **AI Air-Writing / Air-Typing engine**.
 
 ---
 
-## ✨ Features
+## ✨ Key Features
 
-- **Live Hand Skeleton Overlay**: 21 MediaPipe hand landmarks tracked in real time with purple joint connectors and white landmark points.
-- **Cinematic Countdown**: Making a steady fist (held for 8 frames) triggers a bouncy, glowing **3 → 2 → 1 → GO!** animation sequence.
-- **Multi-Gesture Recognition Badge**:
-  - ✊ **Fist**: Start Countdown
-  - ✋ **Open Palm**: Ready status
-  - 👍 **Thumbs Up**: Yes / Confirm
-  - ✌️ **Peace Sign**: Reset in-progress countdown
-  - 👆 **Pointing**: Select
-  - 🤟 **Love / Rock Sign**: Love / Rock Sign
-- **Smooth Aesthetics**: Near-black theme (`#0a0a12`), glowing purple stage centerpiece (`#6c3ce9`), selfie mirroring (`transform: scaleX(-1)`), and responsive layout.
-- **100% Client-Side**: No backend or API keys required.
+- **⏱️ Cinematic 3-2-1-GO! Countdown:** Making a steady fist (held for 8 frames) triggers a glowing, spring-animated countdown sequence.
+- **✍️ AI Air-Writing & Air-Typing Mode:**
+  - Point your index finger to write letters, digits, or draw shapes in the air with a glowing neon trail.
+  - Automatic stroke segmentation when you pause (~500ms) or release the pen gesture.
+  - On-device stroke classification and character recognition.
+  - Swipe Right for Space (`␣`), Swipe Left for Backspace (`⌫`), and Open Palm (hold 1.2s) to clear canvas.
+  - Interactive Smart Filter showcase that filters items in real time as you air-type.
+- **🖐️ Multi-Gesture Recognition Dictionary:**
+  - ✊ **Fist:** Start Countdown
+  - ✋ **Open Palm:** Ready / Hold to Clear
+  - 👍 **Thumbs Up:** Yes / Confirm
+  - ✌️ **Peace Sign:** Reset in-progress countdown
+  - 👆 **Pointing:** Air Pen Active (draws trail)
+  - 🤟 **Love / Rock Sign:** Showcase gesture
+- **📱 Full Mobile Support & Camera Controls:**
+  - Front / Back camera switching (🔄 flip button).
+  - Responsive 4:3 stage container with touch-optimized controls (≥44px tap targets).
+  - Automatic model complexity scaling (`0` for mobile performance, `1` for desktop accuracy).
+  - Tap-to-start camera initialization for iOS Safari & Android Chrome.
+- **🎨 Dark Neon Aesthetic:**
+  - Near-black `#0a0a12` background with electric purple `#6c3ce9` and neon cyan `#00f5d4` accents.
+  - Live mirrored selfie view (`scaleX(-1)`) with smooth skeleton overlay.
+  - 100% client-side, zero backend or API keys required.
 
 ---
 
 ## 🚀 Getting Started
 
-### 1. Clone the repository
-```bash
-git clone https://github.com/Ashwini9080/hand-gesture-countdown.git
-cd hand-gesture-countdown
-```
-
-### 2. Run locally
-You can serve the directory using any static web server:
+### 1. Run Locally
+You can serve the directory with any static web server:
 
 **Using Python:**
 ```bash
@@ -41,12 +47,12 @@ python -m http.server 8000
 npx serve .
 ```
 
-Open **`http://localhost:8000`** in Google Chrome or Microsoft Edge and grant camera permissions when prompted.
+Open **`http://localhost:8000`** in Google Chrome, Microsoft Edge, or Safari, and allow camera permissions when prompted.
 
 ---
 
 ## 🛠️ Built With
 - [MediaPipe Hands](https://developers.google.com/mediapipe/solutions/vision/hand_landmarker)
-- HTML5 & Canvas API
-- CSS3 (Vanilla CSS with keyframe animations)
-- Vanilla JavaScript
+- HTML5 Canvas & Video API
+- Vanilla CSS3 (Custom keyframe animations & Glassmorphism)
+- Vanilla JavaScript (ES6+)
